@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KCET PYQ Progress Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .fc-daygrid-day-number { font-weight: bold; font-size: 18px; }
+        .fc-day-today .fc-daygrid-day-number { color: #ef4444; }
+        .progress-circle { stroke-linecap: round; }
+        .bg-gradient-gold { background: linear-gradient(135deg, #fbbf24, #f59e0b); }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-50 to-purple-50 min-h-screen p-4">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="text-center mb-12">
+            <h1 class="text-5xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent mb-4">
+                <i class="fas fa-rocket mr-4"></i>KCET PYQ Tracker
+            </h1>
+            <p class="text-xl text-gray-600">Track your KCET Previous Year Questions progress daily!</p>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+            <div class="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/50 hover:shadow-3xl transition-all duration-300">
+                <div class="text-4xl font-bold text-purple-600 mb-2" id="totalQuestions">0</div>
+                <div class="text-gray-600 font-semibold text-lg">Total PYQs Solved</div>
+            </div>
+            <div class="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/50 hover:shadow-3xl transition-all duration-300">
+                <div class="text-4xl font-bold text-green-600 mb-2" id="todayQuestions">0</div>
+                <div class="text-gray-600 font-semibold text-lg">Today's Progress</div>
+            </div>
+            <div class="bg-white/80 backdrop-blur-xl rounded-3xl p-8 shadow-2xl border border-white/50 hover:shadow-3xl transition-all duration-300">
+                <div class="w-24 h-24 mx-auto mb-4">
+                    <svg class="w-full h-full" viewBox="0 0 100 100">
+                        <circle class="progress-circle bg-gradient-gold" cx="50" cy="50" r="45" stroke="#e5e7eb" stroke-width="8" fill="none"></circle>
+                        <circle id="progressCircle" class="progress-circle text-green-500" cx="50" cy="50" r="45" stroke="#10b981" stroke-width="8" stroke-dasharray="282.74" stroke-dashoffset="282.74" fill="none" transform="rotate(-90 50 50)"></circle>
+                    </svg>
+                </div>
+                <div class="text-xl font-bold text-center text-gray-800" id="progressPercent">0%</div>
+            </div>
+        </div>
+
+        <!-- Calendar Container -->
+        <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/50 p-8 mb-12" id="calendar"></div>
+
+        <!-- Input Section -->
+        <div class="bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-3xl p-10 shadow-2xl max-w-2xl mx-auto">
+            <h2 class="text-3xl font-bold mb-6 text-center flex items-center justify-center">
+                <i class="fas fa-plus-circle mr-3"></i>Log Today's Progress
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                <div>
+                    <label class="block text-lg font-semibold mb-3">How many PYQs did you solve today?</label>
+                    <input type="number" id="questionsInput" min="0" max="100" placeholder="0" 
+                           class="w-full p-4 text-2xl font-bold text-center rounded-2xl border-2 border-white/30 focus:border-white/70 focus:outline-none bg-white/20 backdrop-blur-sm transition-all duration-300">
+                </div>
+                <div>
+                    <button id="addProgress" class="w-full bg-gradient-to-r from-yellow-400 to-orange-500 hover:from-yellow-300 hover:to-orange-400 text-xl font-bold py-5 px-8 rounded-2xl shadow-xl hover:shadow-2xl transform hover:-translate-y-1 transition-all duration-300 flex items-center justify-center">
+                        <i class="fas fa-check-circle mr-3 text-2xl"></i>Add Progress
+                    </button>
+                </div>
+            </div>
+            <div id="message" class="mt-4 text-center text-lg font-semibold opacity-0 transition-opacity duration-300"></div>
+        </div>
+
+        <!-- Weekly Summary -->
+        <div class="mt-12 bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/50 p-8">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 flex items-center">
+                <i class="fas fa-chart-bar mr-3 text-purple-600"></i>This Week's Progress
+            </h2>
+            <div id="weeklySummary" class="grid grid-cols-1 md:grid-cols-7 gap-4 text-center"></div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Calendar
+        let calendar;
+        const TOTAL_PYQS = 5000; // Adjust this based on total KCET PYQs you want to track
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const calendarEl = document.getElementById('calendar');
+            
+            calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'dayGridMonth',
+                aspectRatio: 1.5,
+                headerToolbar: {
+                    left: 'prev,next today',
+                    center: 'title',
+                    right: 'dayGridMonth,timeGridWeek'
+                },
+                height: 700,
+                dayMaxEvents: 3,
+                events: [],
+                eventDidMount: function(info) {
+                    const count = info.event.extendedProps.questions || 0;
+                    info.el.querySelector('.fc-event-title').innerHTML = 
+                        `<i class="fas fa-check-circle text-green-500 mr-1"></i>${count} PYQs`;
+                    info.el.style.backgroundColor = `hsl(${Math.min(count * 5, 100)}, 70%, 50%)`;
+                    info.el.style.borderColor = `hsl(${Math.min(count * 5, 100)}, 70%, 40%)`;
+                },
+                dateClick: function(info) {
+                    const dateStr = info.dateStr;
+                    const existing = getProgressForDate(dateStr);
+                    document.getElementById('questionsInput').value = existing || '';
+                    showMessage(`Selected date: ${formatDate(info.dateStr)}`, 'info');
+                }
+            });
+            
+            calendar.render();
+            loadData();
+            updateStats();
+            updateWeeklySummary();
+        });
+
+        // Data storage
+        function getData() {
+            return JSON.parse(localStorage.getItem('kcetProgress') || '{}');
+        }
+
+        function saveData(data) {
+            localStorage.setItem('kcetProgress', JSON.stringify(data));
+            calendar.refetchEvents();
+            updateStats();
+            updateWeeklySummary();
+        }
+
+        function getProgressForDate(dateStr) {
+            const data = getData();
+            return data[dateStr] || 0;
+        }
+
+        function addProgress(dateStr, questions) {
+            if (questions <= 0) return;
+            
+            const data = getData();
+            data[dateStr] = questions;
+            
+            // Add calendar event
+            calendar.addEvent({
+                title: `${questions} PYQs`,
+                start: dateStr,
+                allDay: true,
+                extendedProps: { questions }
+            });
+            
+            saveData(data);
+            showMessage(`Added ${questions} PYQs for ${formatDate(dateStr)}! 🎉`, 'success');
+        }
+
+        // UI Updates
+        function updateStats() {
+            const data = getData();
+            const total = Object.values(data).reduce((sum, val) => sum + parseInt(val), 0);
+            const today = getProgressForDate(getToday());
+            
+            document.getElementById('totalQuestions').textContent = total;
+            document.getElementById('todayQuestions').textContent = today;
+            
+            const percent = Math.min((total / TOTAL_PYQS) * 100, 100);
+            document.getElementById('progressPercent').textContent = Math.round(percent) + '%';
+            document.getElementById('progressCircle').style.strokeDashoffset = 282.74 * (1 - percent / 100);
+        }
+
+        function updateWeeklySummary() {
+            const weeklySummary = document.getElementById('weeklySummary');
+            const today = new Date();
+            let html = '';
+            
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(today.getDate() - i);
+                const dateStr = date.toISOString().split('T')[0];
+                const progress = getProgressForDate(dateStr);
+                const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+                
+                html += `
+                    <div class="p-4 rounded-2xl bg-gradient-to-b from-gray-50 to-gray-100 hover:shadow-lg transition-all duration-300">
+                        <div class="font-bold text-lg mb-1">${dayName}</div>
+                        <div class="text-2xl font-bold text-green-600">${progress}</div>
+                        <div class="text-sm text-gray-500">${formatDate(dateStr)}</div>
+                    </div>
+                `;
+            }
+            weeklySummary.innerHTML = html;
+        }
+
+        // Event Listeners
+        document.getElementById('addProgress').addEventListener('click', function() {
+            const questions = parseInt(document.getElementById('questionsInput').value);
+            const selectedDate = calendar.getDate() ? calendar.getDate().toISOString().split('T')[0] : getToday();
+            
+            if (isNaN(questions) || questions <= 0) {
+                showMessage('Please enter a valid number of questions!', 'error');
+                return;
+            }
+            
+            addProgress(selectedDate, questions);
+            document.getElementById('questionsInput').value = '';
+        });
+
+        document.getElementById('questionsInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                document.getElementById('addProgress').click();
+            }
+        });
+
+        // Utility Functions
+        function getToday() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function formatDate(dateStr) {
+            return new Date(dateStr).toLocaleDateString('en-US', {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric'
+            });
+        }
+
+        function showMessage(text, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `mt-4 text-center text-lg font-semibold transition-opacity duration-300 opacity-100 ${
+                type === 'success' ? 'text-green-100' : 
+                type === 'error' ? 'text-red-100' : 'text-blue-100'
+            }`;
+            
+            setTimeout(() => {
+                messageEl.classList.remove('opacity-100');
+                messageEl.classList.add('opacity-0');
+            }, 3000);
+        }
+
+        function loadData() {
+            const data = getData();
+            Object.entries(data).forEach(([date, questions]) => {
+                calendar.addEvent({
+                    title: `${questions} PYQs`,
+                    start: date,
+                    allDay: true,
+                    extendedProps: { questions: parseInt(questions) }
+                });
+            });
+        }
+    </script>
+</body>
+              </html>
